@@ -265,6 +265,7 @@ static const char *const known[] = {
     "MODS_NO_CODE",
     "MODS_ORDER",
     "MODS_REBUILD",
+    "MODS_SAVE_HEAP",
     "MODS_WITHOUT_CODE",
     "MOD_LAYOUT",
     "MOTION",
@@ -567,6 +568,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"MODS_REBUILD", "mods"},
     {"MODS_WITHOUT_CODE", "mods"},
     {"RESTBL_CACHE", "mods"},
+    {"MODS_SAVE_HEAP", "mods"},
     {"TEX_HEAP_EXTRA_MB", "mods"},
     {"MENU_LANG", "language"},
     {"MENU_FONT_FONTCONFIG", "language"},
@@ -813,6 +815,7 @@ static const CfgMeta metas[] = {
     {"MODS_REBUILD", "auto", "auto|off", RESTART},
     {"MODS_WITHOUT_CODE", "0", "0|1", RESTART},   // 1: a mod is used without the code module it cannot run (mods.c)
     {"RESTBL_CACHE", "0", "0|1", RESTART},   // romfs.c: reuse merged resource size table across starts
+    {"MODS_SAVE_HEAP", "1", "0|1", RESTART},   // save_heap.c: more room for the save files of a mod's GameDataList
     {"TEX_HEAP_EXTRA_MB", "0", NULL, RESTART},
     {"AUDIO_PREFILL_MS", "20", NULL, RESTART},
     {"PCORE", "1", "0|1", RESTART},

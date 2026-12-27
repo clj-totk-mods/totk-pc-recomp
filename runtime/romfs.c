@@ -1015,7 +1015,8 @@ static void restbl_overlay(void) {
 // mod below it that changes other heaps only grows by the amount (plain_mod_heapdef: with the pack above The Second
 // Quest, the default order for HDPacks.com's "4kTextures", the game's own sizes for RSDB and UI were too small for
 // that mod's files and the game crashed loading a save), else the RomFS original; either is served in the pack's
-// place. A mod table that changes other heaps only and is served itself stays the base.
+// place. A mod table that changes other heaps only and is served itself stays the base. The save heap grows here too,
+// when the mods' save data does not fit it (save_need).
 #define HEAPDEF "System/HeapSize/Product.Nin_NX_NVN.HeapDef.byml.zs"
 
 // The HeapDef table of the highest switched-on mod that changes other heaps only (malloc'd, *n, *who its name); NULL
@@ -1039,10 +1040,32 @@ static void *plain_mod_heapdef(size_t *n, const char **who) {
     }
     return NULL;
 }
+
+// What the save files of the mods' GameDataList need in the save heap (save_heap.c). Only a list that replaces the
+// game's own counts: one named for another version is not the one this game reads. 0 = no such list.
+static uint64_t save_need(void) {
+    if (!save_heap_extra_bytes()) return 0;   // no room in the pool: no mod with a list, or switched off
+    static const char keeps[] = "the save heap keeps its size";
+    uint64_t need = 0;
+    for (size_t k = 0; k < noverlay; k++) {
+        if (overlays[k].index == ADDED || !overlays[k].mod || !save_heap_is_list(overlays[k].name)) continue;
+        Overlay *list, *dic_base;
+        size_t n, dn;
+        void *in = read_served(overlays[k].name, &list, &n, keeps);
+        void *dic = in ? read_served("Pack/ZsDic.pack.zs", &dic_base, &dn, keeps) : NULL;
+        uint64_t b = dic ? save_heap_need(mods_at(overlays[k].mod - 1)->name, in, n, dic, dn) : 0;
+        if (b > need) need = b;
+        free(in);
+        free(dic);
+    }
+    return need;
+}
+
 static int heapdef_overlay(void) {
-    if (!res_heap_extra_kib() && !res_tex_heap_extra_bytes() && !res_grass_heap_extra_kib()
+    uint64_t save = save_need();
+    if (!save && !res_heap_extra_kib() && !res_tex_heap_extra_bytes() && !res_grass_heap_extra_kib()
         && !draw_distance_actor_heap_extra_kib()) return 0;
-    static const char keeps[] = "the game keeps its own resolution";
+    static const char keeps[] = "the game keeps its own heap sizes";
     Overlay *base;
     size_t n;
     void *in = read_served(HEAPDEF, &base, &n, keeps), *out = NULL;
@@ -1058,7 +1081,7 @@ static int heapdef_overlay(void) {
                    mods_at(base->mod - 1)->name);
     }
     int actor_grown = 0;
-    int ok = in && res_heapdef_build(in, n, &out, &out_n, &actor_grown);
+    int ok = in && res_heapdef_build(in, n, &out, &out_n, &actor_grown, save);
     free(in);
     if (!ok || !serve_generated(HEAPDEF, base, out, out_n, "resolution", "grown heaps", keeps)) return 0;
     res_heapdef_served();
