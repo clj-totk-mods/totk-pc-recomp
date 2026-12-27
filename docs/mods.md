@@ -75,6 +75,14 @@ included. A separate RESTBL mod is not needed. The table tells the game how much
 outgrew its entry crashes the game when it loads, which can be long after the start, when the game first needs it. The
 log line `RomFS: resource size table: ...` says how many entries were raised and names the first files inside packs.
 
+### Mods that add save data
+
+A mod that adds save data ships its own GameDataList (`GameData\GameDataList.Product.<number>.byml.zs`). The game holds
+all save files in one heap of 3 MiB, about 195 KiB of it free, and skips a file that no longer fits without an error:
+Hero's Path (`footprint.sav`) stops being saved first. On game 1.4.3 the port reads the sizes in the served list at start and grows
+the heap when they need more; the log says `save heap: HeapDef SaveLoad ... -> ... KiB`. `mods_save_heap = 0` under
+`[mods]` in `totk.ini` turns this off.
+
 ### Check a merged GameDataList
 
 If a mod changes which files the game saves, compare the final GameDataList from a working merge with the one

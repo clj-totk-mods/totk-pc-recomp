@@ -336,7 +336,13 @@ int res_heapdef_tex_grown(const void *in, size_t n);       // the HeapDef table 
                                                            // shipped size (an HD texture pack's)
 int res_heapdef_plain(const void *in, size_t n);           // a readable HeapDef table whose TextureHeap is not
                                                            // grown (a content mod's)
-int res_heapdef_build(const void *in, size_t n, void **out, size_t *out_n, int *actor_grown);   // the HeapDef table (.byml.zs) with
+#define SAVE_HEAP_LIST "GameData/GameDataList.Product."
+#define SAVE_HEAP_MAX_KIB (16u << 10)                      // the most the save heap grows by (save_heap.c)
+int save_heap_is_list(const char *rel);                    // a RomFS path of a GameDataList
+uint64_t save_heap_extra_bytes(void);                      // added to the application pool with a mod's GameDataList; 0 = none
+uint64_t save_heap_need(const char *who, const void *in, size_t n, const void *zsdic, size_t zsdic_n);   // bytes the save
+                                                           // files of who's GameDataList need in SaveLoad; 0 = unreadable (logged)
+int res_heapdef_build(const void *in, size_t n, void **out, size_t *out_n, int *actor_grown, uint64_t save_need);   // the HeapDef table (.byml.zs) with
                                                            // the grown heaps, malloc'd; 0 = cannot (logged)
 void res_heapdef_served(void);                             // romfs.c serves the grown table
 void res_init(void);                                       // after rt_patches_init: the patch page and the sets

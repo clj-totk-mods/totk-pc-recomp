@@ -485,12 +485,46 @@ int res_heapdef_plain(const void *in, size_t n) {
     return th > 0 && th <= (int32_t)TEX_HEAP_KIB;
 }
 
-int res_heapdef_build(const void *in, size_t n, void **out, size_t *out_n, int *actor_grown) {
+// "SaveLoad" grown until it holds need bytes (save_heap.c save_heap_need), with the heaps around it; 0 when it does
+// already, or when the table cannot give the room (logged). The table calls "Scene" its parent, but the game makes
+// SaveLoad in "Scene/FormalScene", which takes the size of "SceneHeapParent", a child of Scene. SceneHeapParent has less
+// than 256 KiB to spare: with SaveLoad and Scene alone grown by that much the 1.4.3 game aborts at start on the stack of
+// a thread that no longer fits.
+static int save_heap_grow(Byml *b, uint32_t heaps, uint64_t need) {
+    static const char *const names[] = {"SaveLoad", "SceneHeapParent", "Scene"};
+    size_t at[3];
+    int32_t s[3], add;
+    for (int i = 0; i < 3; i++) {
+        s[i] = 0;
+        if ((at[i] = heap_size_field(b, heaps, names[i]))) memcpy(&s[i], b->p + at[i], 4);
+        if (s[i] <= 0 || s[i] > INT32_MAX - (int32_t)SAVE_HEAP_MAX_KIB) {
+            rt_log("save heap: the HeapDef table has no size for %s; the save heap keeps its size", names[i]);
+            return 0;
+        }
+    }
+    uint64_t want = (need + 1023) >> 10;
+    if (want <= (uint64_t)s[0]) return 0;
+    if (want - (uint64_t)s[0] > SAVE_HEAP_MAX_KIB) {
+        rt_log("save heap: the save files need %llu KiB, more than the port adds to %d KiB; the game will not write all of "
+               "them", (unsigned long long)want, s[0]);
+        return 0;
+    }
+    add = (int32_t)want - s[0];
+    for (int i = 0; i < 3; i++) {
+        int32_t grown = s[i] + add;
+        memcpy(b->p + at[i], &grown, 4);
+    }
+    rt_log("save heap: HeapDef SaveLoad %d -> %d KiB, SceneHeapParent %d -> %d KiB, Scene %d -> %d KiB "
+           "(TOTK_MODS_SAVE_HEAP)", s[0], s[0] + add, s[1], s[1] + add, s[2], s[2] + add);
+    return 1;
+}
+
+int res_heapdef_build(const void *in, size_t n, void **out, size_t *out_n, int *actor_grown, uint64_t save_need) {
     *actor_grown = 0;
     uint64_t extra = res_heap_extra_kib(), tex = tex_heap_extra_kib(), grass = res_grass_heap_extra_kib();
     uint64_t actor_extra = draw_distance_actor_heap_extra_kib();
     *out = NULL;
-    if (!extra && !tex && !grass && !actor_extra) return 0;
+    if (!extra && !tex && !grass && !actor_extra && !save_need) return 0;
     Byml b;
     uint32_t heaps = 0;
     size_t dta_at = 0, gfx_at = 0;
@@ -501,6 +535,12 @@ int res_heapdef_build(const void *in, size_t n, void **out, size_t *out_n, int *
     if (!dta_at || !gfx_at) {
         rt_log("resolution: the HeapDef table has no DynamicTextureAllocatorMem / Graphics sizes; the game keeps its own "
                "resolution");
+        if (save_need) rt_log("save heap: no HeapDef table to grow; the save heap keeps its size");
+        free(b.p);
+        return 0;
+    }
+    int save_grown = save_need && save_heap_grow(&b, heaps, save_need);
+    if (!extra && !tex && !grass && !actor_extra && !save_grown) {   // the save files fit: the table stays as it is
         free(b.p);
         return 0;
     }
@@ -524,7 +564,7 @@ int res_heapdef_build(const void *in, size_t n, void **out, size_t *out_n, int *
         } else {
             rt_log("resolution: the HeapDef table has no TextureHeap sizes; TOTK_TEX_HEAP_EXTRA_MB left out");
             tex = 0;
-            if (!extra) {
+            if (!extra && !save_grown) {
                 free(b.p);
                 return 0;
             }

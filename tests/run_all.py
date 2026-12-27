@@ -110,6 +110,8 @@ TESTS = {
                                  'lifts whole functions of the game modules; needs an unpacked exefs'),
     'jumptables_check':         ('.venv', 'exefs', ['--exefs', '<exefs>'],
                                  'replays the modules through Unicorn; needs an unpacked exefs'),
+    'save_heap_check':          ('.venv', 'exe+romfs', ['--exe', '<exe>', '--romfs', '<romfs>'],
+                                 'runs totk.exe --probe-fs on mods with a GameDataList of their own'),
     'mods_romfs_check':         ('.venv', 'exe+romfs', ['--exe', '<exe>', '--version', 'v143', '--romfs', '<romfs>'],
                                  'runs the built totk.exe against a mod layout, on the extracted romfs'),
     'installer_e2e':            ('.venv-py314', 'embed', [],

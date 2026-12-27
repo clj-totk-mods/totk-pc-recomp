@@ -756,6 +756,11 @@
 # as changed when its size, write time or file id did). It saves the merge at start. A tool that rewrites a mod file
 # with the same size and write time is not seen: set 0 while editing mod files that way. Read at start. Default: 0.
 # restbl_cache = 0
+# Room for the save files of mods that add save data (a GameDataList of their own). The game holds all save files in one
+# heap of 3 MiB with about 195 KiB to spare; what does not fit is not written, without an error, and Hero's Path
+# (footprint.sav) is lost first. 1: when the mods' list needs more, the heap grows by what is missing. 0: the game's own
+# heap. Game 1.4.3 only; without such a mod nothing changes. Read at start. Default: 1.
+# mods_save_heap = 1
 # Extra room in MiB (0 to 4096) for the heap the world's textures stream into, for HD texture packs. Packs made for
 # emulators with 8 GB of DRAM grow it in their own HeapDef table (System/HeapSize/Product.Nin_NX_NVN.HeapDef.byml.zs):
 # the port reads that growth at start and applies it itself (about 3339 MiB for the HDPacks 4K pack), so such a pack
